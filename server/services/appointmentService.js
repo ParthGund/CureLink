@@ -231,6 +231,7 @@ async function cancelAppointment(appointmentId, user) {
   }
 
   appointment.status = 'cancelled';
+  appointment.cancellationReason = user.role === 'doctor' ? 'doctor_request' : 'patient_request';
   await appointment.save();
 
   return appointment;
@@ -298,6 +299,7 @@ async function rescheduleAppointment(appointmentId, user, { date, timeSlot }) {
           previousTimeSlot: appointment.timeSlot,
           newDate,
           newTimeSlot: timeSlot,
+          changedBy: user.role,
           changedAt: new Date(),
         },
       },

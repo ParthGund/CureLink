@@ -15,6 +15,7 @@ import {
   updateMySlot,
 } from '../../services/doctorService';
 import { getTodayIso } from '../../utils/dateUtils';
+import { getDoctorAppointments } from '../../services/appointmentService';
 
 /**
  * Build a YYYY-MM-DD string N days from today, using local date parts.
@@ -68,6 +69,7 @@ function pickDefaultDate(slots) {
 export default function Schedule() {
   const [schedule, setSchedule] = useState(null);
   const [slots, setSlots] = useState([]);
+  const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [notSetup, setNotSetup] = useState(false);
   const [notSetupMsg, setNotSetupMsg] = useState('');
@@ -108,6 +110,8 @@ export default function Schedule() {
 
       const slotData = await fetchSlots();
       setSlots(slotData);
+      const appointmentData = await getDoctorAppointments();
+      setAppointments(appointmentData.appointments || []);
       setSelectedDate(pickDefaultDate(slotData));
     } catch (err) {
       if (err.status === 404) {
@@ -130,6 +134,8 @@ export default function Schedule() {
     try {
       const data = await fetchSlots();
       setSlots(data);
+      const appointmentData = await getDoctorAppointments();
+      setAppointments(appointmentData.appointments || []);
     } catch { /* swallowed — page already loaded */ }
   }, [fetchSlots]);
 
@@ -248,6 +254,7 @@ export default function Schedule() {
                   date={selectedDate}
                   slots={slotsForSelected}
                   schedule={schedule}
+                  appointments={appointments}
                   onSlotsChanged={refreshSlots}
                   onUndoMsg={showUndoMessage}
                 />

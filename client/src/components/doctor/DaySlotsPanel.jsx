@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Lock } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { formatDisplayDate } from '../../utils/dateUtils';
 import { cancelMyDay } from '../../services/doctorService';
 import SlotActionBar from './SlotActionBar';
@@ -16,7 +16,7 @@ import AvailabilityForm from './AvailabilityForm';
  *   onUndoMsg: (msg: string, undoInfo?: object) => void,
  * }} props
  */
-export default function DaySlotsPanel({ date, slots, schedule, onSlotsChanged, onUndoMsg }) {
+export default function DaySlotsPanel({ date, slots, schedule, appointments = [], onSlotsChanged, onUndoMsg }) {
   const [selectedSlotId, setSelectedSlotId] = useState(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [confirmDayOff, setConfirmDayOff] = useState(false);
@@ -41,6 +41,12 @@ export default function DaySlotsPanel({ date, slots, schedule, onSlotsChanged, o
   const summaryStr = summaryParts.join(' · ');
 
   const selectedSlot = selectedSlotId ? slots.find(s => s.id === selectedSlotId) : null;
+  const selectedAppointment = selectedSlot
+    ? appointments.find((apt) => {
+        const aptDate = typeof apt.date === 'string' ? apt.date.slice(0, 10) : new Date(apt.date).toISOString().slice(0, 10);
+        return aptDate === date && apt.timeSlot === selectedSlot.label && ['scheduled', 'confirmed', 'upcoming'].includes(apt.status);
+      })
+    : null;
 
   function clearState() {
     setSelectedSlotId(null);
@@ -200,7 +206,6 @@ export default function DaySlotsPanel({ date, slots, schedule, onSlotsChanged, o
                   aria-pressed={isSelected}
                   onClick={() => handlePillClick(slot.id)}
                 >
-                  {isBooked && <Lock size={12} aria-hidden="true" />}
                   <span className={isCancelled ? 'sch2-pill__strike' : ''}>
                     {slot.label}
                   </span>
@@ -214,6 +219,7 @@ export default function DaySlotsPanel({ date, slots, schedule, onSlotsChanged, o
             <SlotActionBar
               key={selectedSlot.id}
               slot={selectedSlot}
+              appointment={selectedAppointment}
               onDone={handleSlotActionDone}
               onError={handleSlotActionError}
             />

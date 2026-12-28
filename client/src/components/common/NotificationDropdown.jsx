@@ -89,6 +89,39 @@ function deriveNotifications(appointments, role) {
 
     const timeSlot = apt.timeSlot ? ` · ${apt.timeSlot}` : '';
 
+    if (role === 'patient' && apt.status === 'cancelled' && ['doctor_day_off', 'doctor_request'].includes(apt.cancellationReason)) {
+      items.push({
+        id: `${apt.cancellationReason === 'doctor_day_off' ? 'doctor-day-off' : 'doctor-cancel'}-${apt._id}`,
+        type: 'missed',
+        icon: AlertTriangle,
+        title: 'Appointment cancelled',
+        body: apt.cancellationReason === 'doctor_day_off'
+          ? `${otherParty} cancelled this booking due to a day off. Please reschedule.${timeSlot}`
+          : `${otherParty} cancelled this booking. Please reschedule.${timeSlot}`,
+        date: friendlyDate(aptDt),
+        aptId: apt._id,
+        timestamp: aptDt.getTime(),
+      });
+    }
+
+    if (role === 'patient' && Array.isArray(apt.rescheduleHistory)) {
+      for (const change of apt.rescheduleHistory) {
+        if (change.changedBy !== 'doctor') continue;
+        const changedDate = getAptDateTime({ date: change.newDate, timeSlot: change.newTimeSlot });
+        if (!changedDate) continue;
+        items.push({
+          id: `doctor-reschedule-${apt._id}-${change.changedAt || `${change.newDate}-${change.newTimeSlot}`}`,
+          type: 'upcoming',
+          icon: CalendarClock,
+          title: 'Appointment rescheduled',
+          body: `${otherParty} moved your booking to ${friendlyDate(changedDate)} · ${change.newTimeSlot}. Please review the new time.`,
+          date: friendlyDate(changedDate),
+          aptId: apt._id,
+          timestamp: changedDate.getTime(),
+        });
+      }
+    }
+
     // Missed
     if (apt.status === 'missed') {
       items.push({
@@ -169,12 +202,15 @@ export default function NotificationDropdown() {
 
     const fetcher = user.role === 'doctor' ? getDoctorAppointments : getMyAppointments;
 
-    fetcher()
+    const refreshNotifications = () => fetcher()
       .then((data) => {
         const list = data.appointments ?? [];
         setItems(deriveNotifications(list, user.role));
       })
       .catch(() => setItems([]));
+    refreshNotifications();
+    const intervalId = window.setInterval(refreshNotifications, 30000);
+    return () => window.clearInterval(intervalId);
   }, [user]);
 
   // Click-outside close & Escape key handling

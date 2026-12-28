@@ -11,6 +11,11 @@ const appointmentSchema = new mongoose.Schema(
       enum: ["upcoming", "scheduled", "confirmed", "completed", "cancelled", "missed"],
       default: "scheduled",
     },
+    cancellationReason: {
+      type: String,
+      enum: ["doctor_day_off", "patient_request", "doctor_request", null],
+      default: null,
+    },
     reason: { type: String, trim: true },
     notes: { type: String, trim: true },
     rescheduleHistory: {
@@ -19,6 +24,7 @@ const appointmentSchema = new mongoose.Schema(
         previousTimeSlot: { type: String, required: true },
         newDate: { type: Date, required: true },
         newTimeSlot: { type: String, required: true },
+        changedBy: { type: String, enum: ["patient", "doctor"], default: "patient" },
         changedAt: { type: Date, default: Date.now },
       }],
       default: [],

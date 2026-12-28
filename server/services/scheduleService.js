@@ -869,7 +869,7 @@ async function cancelDay(doctorId, isoDate) {
   }
 
   const cancelledAppointments = appointmentIds.length
-    ? await Appointment.updateMany({ _id: { $in: appointmentIds } }, { $set: { status: 'cancelled' } })
+    ? await Appointment.updateMany({ _id: { $in: appointmentIds } }, { $set: { status: 'cancelled', cancellationReason: 'doctor_day_off' } })
     : { modifiedCount: 0 };
   if (!doctor.offDates.some((off) => off && toIsoDate(new Date(off)) === isoDate)) {
     doctor.offDates.push(parsedDate);

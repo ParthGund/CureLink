@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Lock } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { updateMySlot } from '../../services/doctorService';
+import { cancelAppointment, getAvailableSlots, rescheduleAppointment } from '../../services/appointmentService';
 
 /**
  * Inline action bar for a selected time slot.
@@ -12,16 +12,61 @@ import { updateMySlot } from '../../services/doctorService';
  *   onError: (msg: string) => void,
  * }} props
  */
-export default function SlotActionBar({ slot, onDone, onError }) {
+export default function SlotActionBar({ slot, appointment, onDone, onError }) {
   const [changingTime, setChangingTime] = useState(false);
   const [newStart, setNewStart] = useState(slot.startTime);
   const [newEnd, setNewEnd] = useState(slot.endTime);
   const [editError, setEditError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [newDate, setNewDate] = useState('');
+  const [newTimeSlot, setNewTimeSlot] = useState('');
+  const [availableSlots, setAvailableSlots] = useState([]);
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
 
   const isOpen = slot.status === 'open' && !slot.isBooked;
   const isCancelled = slot.status === 'cancelled';
   const isBooked = slot.isBooked;
+
+  useEffect(() => {
+    let active = true;
+    if (!rescheduleOpen || !newDate || !appointment?.doctor?._id) {
+      setAvailableSlots([]);
+      setNewTimeSlot('');
+      return undefined;
+    }
+    setAvailableSlots([]);
+    setNewTimeSlot('');
+    getAvailableSlots(appointment.doctor._id, newDate)
+      .then((times) => { if (active) setAvailableSlots(times); })
+      .catch((err) => { if (active) onError(err.message || 'Could not load available times.'); });
+    return () => { active = false; };
+  }, [appointment, newDate, onError, rescheduleOpen]);
+
+  async function handleCancelAppointment() {
+    if (!appointment) return;
+    setBusy(true);
+    try {
+      await cancelAppointment(appointment._id);
+      onDone(`Cancelled the appointment at ${slot.label}.`);
+    } catch (err) {
+      onError(err.message || 'Failed to cancel appointment.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRescheduleAppointment() {
+    if (!appointment || !newDate || !newTimeSlot) return;
+    setBusy(true);
+    try {
+      await rescheduleAppointment(appointment._id, { date: newDate, timeSlot: newTimeSlot });
+      onDone(`Appointment rescheduled to ${newTimeSlot}.`);
+    } catch (err) {
+      onError(err.message || 'Failed to reschedule appointment.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleCancel() {
     setBusy(true);
@@ -94,16 +139,43 @@ export default function SlotActionBar({ slot, onDone, onError }) {
               })()
             : slot.label}
         </span>
-        {isBooked && <span className="sch2-action-bar__badge sch2-action-bar__badge--booked"><Lock size={12} aria-hidden="true" /> Booked</span>}
+        {isBooked && <span className="sch2-action-bar__badge sch2-action-bar__badge--booked">Booked appointment</span>}
         {isCancelled && <span className="sch2-action-bar__badge sch2-action-bar__badge--cancelled">Cancelled</span>}
         {isOpen && <span className="sch2-action-bar__badge sch2-action-bar__badge--open">Open</span>}
       </div>
 
-      {/* Booked — info only */}
-      {isBooked && (
-        <p className="sch2-action-bar__note">
-          This time is booked, so it can&rsquo;t be changed or cancelled.
-        </p>
+      {/* Booked appointments can be managed from the schedule as well. */}
+      {isBooked && appointment && (
+        <div className="sch2-action-bar__btns">
+          <button type="button" className="button button--secondary" onClick={() => setRescheduleOpen((open) => !open)} disabled={busy}>
+            Reschedule appointment
+          </button>
+          <button type="button" className="button button--secondary sch2-btn--danger" onClick={handleCancelAppointment} disabled={busy}>
+            {busy ? 'Please wait…' : 'Cancel appointment'}
+          </button>
+        </div>
+      )}
+      {isBooked && !appointment && (
+        <p className="sch2-action-bar__note">Appointment details could not be loaded. Refresh the schedule to manage this booking.</p>
+      )}
+      {isBooked && appointment && rescheduleOpen && (
+        <div className="sch2-action-bar__edit">
+          <label className="sch2-action-bar__edit-field">
+            <span className="sch2-wh-form__label">New date</span>
+            <input type="date" className="sch2-wh-form__input" min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} value={newDate} onChange={(event) => setNewDate(event.target.value)} disabled={busy} />
+          </label>
+          <label className="sch2-action-bar__edit-field">
+            <span className="sch2-wh-form__label">Available time</span>
+            <select className="sch2-wh-form__input" value={newTimeSlot} onChange={(event) => setNewTimeSlot(event.target.value)} disabled={!newDate || !availableSlots.length || busy}>
+              <option value="">{availableSlots.length ? 'Select a time' : 'Choose a date with availability'}</option>
+              {availableSlots.map((time) => <option key={time} value={time}>{time}</option>)}
+            </select>
+          </label>
+          <div className="sch2-action-bar__btns">
+            <button type="button" className="button" onClick={handleRescheduleAppointment} disabled={!newDate || !newTimeSlot || busy}>{busy ? 'Rescheduling…' : 'Confirm reschedule'}</button>
+            <button type="button" className="button button--secondary" onClick={() => setRescheduleOpen(false)} disabled={busy}>Keep current time</button>
+          </div>
+        </div>
       )}
 
       {/* Open — change time or cancel */}

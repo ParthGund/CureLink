@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Slot = require("../models/Slot");
 const Doctor = require("../models/Doctor");
 const Appointment = require("../models/Appointment");
+const Consultation = require("../models/Consultation");
 const { httpError } = require("../utils/httpError");
 const {
   toMinutes,
@@ -828,6 +829,7 @@ async function generateSlotsFromWorkingHours(doctorId) {
  * Cancel a whole day of slots.
  */
 async function cancelDay(doctorId, isoDate) {
+  const doctor = await requireDoctor(doctorId);
   const parsedDate = parseIsoDate(isoDate);
   if (!parsedDate) throw httpError(400, "Invalid date format. Use YYYY-MM-DD.");
 
@@ -845,39 +847,39 @@ async function cancelDay(doctorId, isoDate) {
     status: "open",
   });
 
-  const isToday = isoDate === today;
-  const currentMins = nowMinutes();
-
   let cancelled = 0;
-  let keptBooked = 0;
+  const bookedAppointments = await Appointment.find({
+    doctor: doctorId,
+    date: { $gte: dayStart, $lte: dayEnd },
+    status: { $in: ['upcoming', 'scheduled', 'confirmed'] },
+  });
+  const appointmentIds = bookedAppointments.map((appointment) => appointment._id);
+  const appointmentsWithConsultations = appointmentIds.length
+    ? await Consultation.find({ appointment: { $in: appointmentIds } }).select('appointment')
+    : [];
+  if (appointmentsWithConsultations.length) {
+    throw httpError(409, 'This day includes an appointment with a consultation and cannot be taken off.');
+  }
 
   for (const slot of slots) {
-    if (isToday && toMinutes(slot.startTime) <= currentMins) {
-      continue;
-    }
+    slot.status = "cancelled";
+    slot.isManual = true;
+    await slot.save();
+    cancelled++;
+  }
 
-    const label = slotLabel(slot);
-    const isBooked = await Appointment.findOne({
-      doctor: doctorId,
-      date: { $gte: dayStart, $lte: dayEnd },
-      timeSlot: label,
-      status: { $in: ['upcoming', 'scheduled', 'confirmed'] },
-    });
-
-    if (isBooked) {
-      keptBooked++;
-    } else {
-      slot.status = "cancelled";
-      slot.isManual = true;
-      await slot.save();
-      cancelled++;
-    }
+  const cancelledAppointments = appointmentIds.length
+    ? await Appointment.updateMany({ _id: { $in: appointmentIds } }, { $set: { status: 'cancelled' } })
+    : { modifiedCount: 0 };
+  if (!doctor.offDates.some((off) => off && toIsoDate(new Date(off)) === isoDate)) {
+    doctor.offDates.push(parsedDate);
+    await doctor.save();
   }
 
   return {
     cancelled,
-    keptBooked,
-    message: `Cancelled ${cancelled} slot(s). ${keptBooked ? `Kept ${keptBooked} booked slot(s).` : ''}`.trim()
+    cancelledAppointments: cancelledAppointments.modifiedCount || 0,
+    message: `Day off set. Cancelled ${cancelledAppointments.modifiedCount || 0} booked appointment(s) and ${cancelled} open slot(s).`
   };
 }
 

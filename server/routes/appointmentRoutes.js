@@ -20,6 +20,6 @@ router.get('/doctor/me', authorize('doctor'), getDoctorAppointments);
 router.get('/patient/:patientId', getPatientAppointments);
 router.get('/:id', getAppointmentById);
 router.put('/:id/cancel', cancelAppointment);
-router.put('/:id/reschedule', authorize('patient'), rescheduleAppointment);
+router.put('/:id/reschedule', authorize('patient', 'doctor'), rescheduleAppointment);
 
 module.exports = router;

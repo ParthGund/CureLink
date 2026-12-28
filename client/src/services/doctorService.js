@@ -135,11 +135,11 @@ export async function updateMySchedule(payload) {
 /**
  * Cancel a whole day of slots.
  * @param {string} date "YYYY-MM-DD"
- * @returns {Promise<{cancelled: number, keptBooked: number, message: string}>}
+ * @returns {Promise<{cancelled: number, cancelledAppointments: number, message: string}>}
  */
 export async function cancelMyDay(date) {
   const data = await api('/doctors/me/slots/cancel-day', { method: 'POST', body: JSON.stringify({ date }) });
-  return { cancelled: data.cancelled, keptBooked: data.keptBooked, message: data.message };
+  return { cancelled: data.cancelled, cancelledAppointments: data.cancelledAppointments, message: data.message };
 }
 
 /**

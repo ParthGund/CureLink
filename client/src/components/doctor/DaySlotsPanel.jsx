@@ -31,7 +31,7 @@ export default function DaySlotsPanel({ date, slots, schedule, onSlotsChanged, o
   const cancelledCount = slots.filter(s => s.status === 'cancelled').length;
 
   const hasSlots = slots.length > 0;
-  const canTakeDayOff = openCount > 0;
+  const canTakeDayOff = openCount > 0 || bookedCount > 0;
 
   // Build summary string, omitting zeros
   const summaryParts = [];
@@ -60,18 +60,10 @@ export default function DaySlotsPanel({ date, slots, schedule, onSlotsChanged, o
     setCancellingDay(true);
     setError('');
     try {
-      // Collect open unbooked slot IDs before cancelling (for undo)
-      const openSlotIds = slots
-        .filter(s => s.status === 'open' && !s.isBooked)
-        .map(s => s.id);
-
       const res = await cancelMyDay(date);
       clearState();
       onSlotsChanged();
-      onUndoMsg(res.message || `Cancelled ${openSlotIds.length} open times. Booked times were kept.`, {
-        type: 'day-off',
-        slotIds: openSlotIds,
-      });
+      onUndoMsg(res.message || 'Day off set and appointments cancelled.');
     } catch (err) {
       setError(err.message || 'Failed to cancel the day.');
     } finally {
@@ -149,7 +141,7 @@ export default function DaySlotsPanel({ date, slots, schedule, onSlotsChanged, o
       {/* Day-off inline confirm */}
       {confirmDayOff && (
         <div className="sch2-confirm">
-          <span>Cancel {openCount} open {openCount === 1 ? 'time' : 'times'}? Booked times stay.</span>
+          <span>Take the day off? This cancels {bookedCount} booked appointment(s) and {openCount} open time(s).</span>
           <div className="sch2-confirm__btns">
             <button
               type="button"

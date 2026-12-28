@@ -4,7 +4,7 @@ import { CalendarClock, CalendarCheck, History, Ban, Search, Eye } from 'lucide-
 import Card from '../../components/common/Card';
 import EmptyState from '../../components/common/EmptyState';
 import AppointmentDetailModal from '../../components/doctor/AppointmentDetailModal';
-import { getDoctorAppointments, getAppointmentById, cancelAppointment } from '../../services/appointmentService';
+import { getDoctorAppointments, getAppointmentById, cancelAppointment, getAvailableSlots, rescheduleAppointment } from '../../services/appointmentService';
 import { getDoctorConsultations, startConsultation } from '../../services/consultationService';
 import { useToast } from '../../context/ToastContext';
 
@@ -57,6 +57,25 @@ export default function DoctorAppointments() {
   const [cancelling, setCancelling] = useState(false);
   const [consultationMap, setConsultationMap] = useState({});
   const [starting, setStarting] = useState(false);
+  const [newDate, setNewDate] = useState('');
+  const [newTimeSlot, setNewTimeSlot] = useState('');
+  const [availableSlots, setAvailableSlots] = useState([]);
+  const [rescheduling, setRescheduling] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!selectedAppointment || !newDate || !selectedAppointment.doctor?._id) {
+      setAvailableSlots([]);
+      setNewTimeSlot('');
+      return undefined;
+    }
+    setAvailableSlots([]);
+    setNewTimeSlot('');
+    getAvailableSlots(selectedAppointment.doctor._id, newDate)
+      .then((slots) => { if (active) setAvailableSlots(slots); })
+      .catch((err) => { if (active) toast.error(err.message || 'Could not load available times.'); });
+    return () => { active = false; };
+  }, [selectedAppointment, newDate, toast]);
 
   const fetchAppointments = useCallback(() => {
     setLoading(true);
@@ -162,6 +181,21 @@ export default function DoctorAppointments() {
       toast.error(err.message || 'Failed to cancel appointment.');
     } finally {
       setCancelling(false);
+    }
+  }
+
+  async function handleReschedule(appointmentId) {
+    setRescheduling(true);
+    try {
+      await rescheduleAppointment(appointmentId, { date: newDate, timeSlot: newTimeSlot });
+      toast.success('Appointment rescheduled.');
+      setSelectedAppointment(null);
+      setNewDate('');
+      fetchAppointments();
+    } catch (err) {
+      toast.error(err.message || 'Failed to reschedule appointment.');
+    } finally {
+      setRescheduling(false);
     }
   }
 
@@ -365,6 +399,13 @@ export default function DoctorAppointments() {
           appointment={selectedAppointment}
           onClose={() => setSelectedAppointment(null)}
           onCancel={handleCancel}
+          onReschedule={handleReschedule}
+          newDate={newDate}
+          setNewDate={setNewDate}
+          newTimeSlot={newTimeSlot}
+          setNewTimeSlot={setNewTimeSlot}
+          availableSlots={availableSlots}
+          rescheduling={rescheduling}
           cancelling={cancelling}
           consultation={consultationMap[selectedAppointment._id] || null}
           onStartConsultation={handleStartConsultation}

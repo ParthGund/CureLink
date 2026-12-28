@@ -172,6 +172,7 @@ export default function LandingPage() {
             <a href="#specialties" onClick={(e) => scrollToSection(e, 'specialties')}>Departments</a>
             <a href="#features" onClick={(e) => scrollToSection(e, 'features')}>Features</a>
             <Link to="/login">Portal Sign In</Link>
+            <a href="mailto:CureLink@gmail.com">Contact: CureLink@gmail.com</a>
           </div>
         </div>
         <div className="glass-footer__bottom">

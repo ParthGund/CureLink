@@ -10,7 +10,7 @@ import api from './api';
  */
 export async function getAvailableSlots(doctorId, date) {
   const data = await api(`/doctors/${doctorId}/slots?date=${date}`);
-  return data.slots;
+  return data.slots || [];
 }
 
 /**

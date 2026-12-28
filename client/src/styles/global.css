@@ -4723,6 +4723,27 @@ select.modal-input {
   padding: 16px 24px;
   border-top: 1px solid var(--border);
 }
+.dr-apt-detail__reschedule {
+  display: grid;
+  grid-template-columns: auto minmax(135px, 1fr) auto minmax(135px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.dr-apt-detail__reschedule label { color: var(--slate); font-size: 13px; }
+.dr-apt-detail__reschedule input,
+.dr-apt-detail__reschedule select {
+  min-height: 40px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--navy);
+  background: #fff;
+}
+@media (max-width: 760px) {
+  .dr-apt-detail__actions { flex-wrap: wrap; }
+  .dr-apt-detail__reschedule { grid-template-columns: 1fr 1fr; width: 100%; }
+  .dr-apt-detail__reschedule .button { grid-column: 1 / -1; }
+}
 .dr-apt-detail__cancel-btn {
   display: inline-flex;
   align-items: center;

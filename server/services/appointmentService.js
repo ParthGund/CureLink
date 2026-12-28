@@ -244,10 +244,20 @@ async function rescheduleAppointment(appointmentId, user, { date, timeSlot }) {
   if (!mongoose.Types.ObjectId.isValid(appointmentId)) {
     throw httpError(404, 'Appointment not found.');
   }
-  const patient = await getPatientForUser(user._id);
-  if (!patient) throw httpError(404, 'Patient profile not found.');
+  let ownership = {};
+  if (user.role === 'patient') {
+    const patient = await getPatientForUser(user._id);
+    if (!patient) throw httpError(404, 'Patient profile not found.');
+    ownership = { patient: patient._id };
+  } else if (user.role === 'doctor') {
+    const doctor = await getDoctorForUser(user._id);
+    if (!doctor) throw httpError(404, 'Doctor profile not found.');
+    ownership = { doctor: doctor._id };
+  } else {
+    throw httpError(403, 'You do not have access to reschedule this appointment.');
+  }
 
-  const appointment = await Appointment.findOne({ _id: appointmentId, patient: patient._id });
+  const appointment = await Appointment.findOne({ _id: appointmentId, ...ownership });
   if (!appointment) throw httpError(404, 'Appointment not found.');
   if (!['scheduled', 'upcoming', 'confirmed'].includes(appointment.status)) {
     throw httpError(400, `Cannot reschedule an appointment that is ${appointment.status}.`);
@@ -275,7 +285,7 @@ async function rescheduleAppointment(appointmentId, user, { date, timeSlot }) {
   const updated = await Appointment.findOneAndUpdate(
     {
       _id: appointment._id,
-      patient: patient._id,
+      ...ownership,
       status: { $in: ['scheduled', 'upcoming', 'confirmed'] },
       date: appointment.date,
       timeSlot: appointment.timeSlot,

@@ -11,7 +11,7 @@ import { useModalA11y } from '../../hooks/useModalA11y';
  * @param {function} [props.onCancel]  - Called with appointment._id to cancel.
  * @param {boolean}  [props.cancelling] - Whether a cancel request is in progress.
  */
-export default function AppointmentDetailModal({ appointment, onClose, onCancel, cancelling, consultation, onStartConsultation, starting }) {
+export default function AppointmentDetailModal({ appointment, onClose, onCancel, cancelling, onReschedule, newDate, setNewDate, newTimeSlot, setNewTimeSlot, availableSlots = [], rescheduling, consultation, onStartConsultation, starting }) {
   const navigate = useNavigate();
   const modalRef = useModalA11y(!!appointment, onClose);
   if (!appointment) return null;
@@ -158,7 +158,19 @@ export default function AppointmentDetailModal({ appointment, onClose, onCancel,
                 <Stethoscope size={15} aria-hidden="true" /> View consultation
               </button>
             )}
-            {status === 'upcoming' && onCancel && (
+            {['scheduled', 'confirmed', 'upcoming'].includes(status) && onReschedule && (
+              <div className="dr-apt-detail__reschedule">
+                <label htmlFor="doctor-reschedule-date">New date</label>
+                <input id="doctor-reschedule-date" type="date" value={newDate} min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} onChange={(e) => setNewDate(e.target.value)} disabled={rescheduling} />
+                <label htmlFor="doctor-reschedule-time">Available time</label>
+                <select id="doctor-reschedule-time" value={newTimeSlot} onChange={(e) => setNewTimeSlot(e.target.value)} disabled={!newDate || rescheduling || availableSlots.length === 0}>
+                  <option value="">{availableSlots.length ? 'Select a time' : 'Choose a date with availability'}</option>
+                  {availableSlots.map((slot) => <option key={slot} value={slot}>{slot}</option>)}
+                </select>
+                <button type="button" className="button" onClick={() => onReschedule(_id)} disabled={!newDate || !newTimeSlot || rescheduling}>{rescheduling ? 'Rescheduling…' : 'Reschedule Appointment'}</button>
+              </div>
+            )}
+            {['scheduled', 'confirmed', 'upcoming'].includes(status) && onCancel && (
               <button
                 type="button"
                 className="dr-apt-detail__cancel-btn"
